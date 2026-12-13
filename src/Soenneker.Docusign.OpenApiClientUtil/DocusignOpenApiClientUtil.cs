@@ -20,12 +20,13 @@ public sealed class DocusignOpenApiClientUtil : IDocusignOpenApiClientUtil
 
     public DocusignOpenApiClientUtil(IDocusignOpenApiHttpClient httpClientUtil, IConfiguration configuration)
     {
-        _client = new AsyncSingleton<DocusignOpenApiClient>(async token =>
+        _client = new AsyncSingleton<DocusignOpenApiClient>((httpClientUtil, configuration), static async (state, token) =>
         {
-            HttpClient httpClient = await httpClientUtil.Get(token).NoSync();
+            var (clientProvider, config) = ((IDocusignOpenApiHttpClient, IConfiguration))state;
+            HttpClient httpClient = await clientProvider.Get(token).NoSync();
 
             Uri baseAddress = httpClient.BaseAddress ?? throw new InvalidOperationException("The Docusign HTTP client requires a base address.");
-            var authenticationProvider = new BaseBearerTokenAuthenticationProvider(new DocusignAccessTokenProvider(configuration, baseAddress.Host));
+            var authenticationProvider = new BaseBearerTokenAuthenticationProvider(new DocusignAccessTokenProvider(config, baseAddress.Host));
             var requestAdapter = new HttpClientRequestAdapter(authenticationProvider, httpClient: httpClient)
             {
                 BaseUrl = baseAddress.AbsoluteUri.TrimEnd('/')
